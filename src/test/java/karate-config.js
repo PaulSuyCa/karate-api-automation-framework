@@ -1,7 +1,7 @@
 function fn() {
   var env = karate.env;
   karate.log('karate.env system property was:', env);
-  var baseUrl = ''
+  var baseServerUsuarios = ''
   var dataPath = ''
 
   if (!env) {

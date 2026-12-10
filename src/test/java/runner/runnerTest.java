@@ -1,24 +1,24 @@
 package runner;
 
-import com.intuit.karate.Results;
-import com.intuit.karate.Runner;
-import org.junit.jupiter.api.BeforeEach;
+import io.karatelabs.core.Runner;
+import io.karatelabs.core.SuiteResult;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class runnerTest {
-    @BeforeEach
-    public void setUpEnvironment() {
-        System.setProperty("karate.env", System.getProperty("karate.env", "cert"));
-    }
-
     @Test
     void testParallel() {
-        Results results = Runner.path("classpath:features")
+        SuiteResult result = Runner.path("classpath:features")
+                .karateEnv(System.getProperty("karate.env", "dev"))
                 .tags("@ServerUsuarios")
+                .outputDir("target/karate-reports")
                 .outputCucumberJson(true)
+                .outputJunitXml(true)
+                .outputJsonLines(true)
                 .parallel(2);
-        assertEquals(0, results.getFailCount(), results.getErrorMessages());
+        assertTrue(result.getScenarioCount() > 0, "No scenarios selected");
+        assertEquals(0, result.getScenarioFailedCount(), String.join("\n", result.getErrors()));
     }
 }

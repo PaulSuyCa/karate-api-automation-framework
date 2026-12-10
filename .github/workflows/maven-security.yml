@@ -24,14 +24,14 @@ jobs:
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
           cache: maven
       - name: Resolve dependency tree and scanner input
         run: |
           mkdir -p target
           mvn -B -ntp org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree -DoutputFile=target/dependency-tree.txt
           mvn -B -ntp org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeBom -DincludeTestScope=true -DoutputFormat=json
-          jq -e '(.components | length > 0) and any(.components[]; .name == "karate-junit5") and all(.components[]; (.purl // "") != "")' target/bom.json
+          jq -e '(.components | length > 0) and any(.components[]; .name == "karate-junit6") and all(.components[]; (.purl // "") != "")' target/bom.json
       - name: Install OSV-Scanner
         run: |
           curl --fail --silent --show-error --location --retry 3 https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 -o "$RUNNER_TEMP/osv-scanner"
@@ -57,9 +57,12 @@ jobs:
             echo
             echo "Package/advisory pairs: $(wc -l < target/vulnerability-findings.tsv)"
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Compile Java and test sources
+      - name: Validate Karate runtime against local HTTP fixture
         if: always()
-        run: mvn -B -ntp test-compile
+        run: |
+          mvn -B -ntp -Dtest=KarateCompatibilityTest test
+          test -s target/karate-compatibility-reports/karate-summary.html
+          test -s target/karate-compatibility-reports/karate-json/karate-events.jsonl
       - name: Upload security evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -70,5 +73,7 @@ jobs:
             target/bom.json
             target/osv-report.json
             target/vulnerability-findings.tsv
+            target/karate-compatibility-reports/
+            target/surefire-reports/
           if-no-files-found: warn
           retention-days: 14
