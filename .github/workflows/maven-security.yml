@@ -57,6 +57,9 @@ jobs:
             echo
             echo "Package/advisory pairs: $(wc -l < target/vulnerability-findings.tsv)"
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Compile Java and test sources
+        if: always()
+        run: mvn -B -ntp test-compile
       - name: Upload security evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

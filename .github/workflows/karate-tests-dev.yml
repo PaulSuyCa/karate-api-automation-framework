@@ -38,7 +38,8 @@ jobs:
         run: mvn clean test -Dkarate.env=${{ github.event.inputs.ambiente }} -Dkarate.options="--tags @ServerUsuarios"
 
       - name: Guardar reporte como artefacto
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: karate-report
-          path: target/cucumber-html-reports
+          path: target/karate-reports
