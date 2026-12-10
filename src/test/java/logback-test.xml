@@ -14,7 +14,7 @@
         </encoder>
     </appender>
 
-    <logger name="com.intuit" level="info"/>
+    <logger name="io.karatelabs" level="info"/>
 
     <root level="info">
         <appender-ref ref="STDOUT" />

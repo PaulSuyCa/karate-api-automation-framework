@@ -1,46 +1,24 @@
 package runner;
 
-import com.intuit.karate.Results;
-import com.intuit.karate.Runner;
-import net.masterthought.cucumber.Configuration;
-import net.masterthought.cucumber.ReportBuilder;
-import org.junit.jupiter.api.BeforeEach;
+import io.karatelabs.core.Runner;
+import io.karatelabs.core.SuiteResult;
 import org.junit.jupiter.api.Test;
 
-import java.io.File;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class runnerTest {
-    //Generación de reporte Cucumber
-    private void generateCucumberReport(String karateOutputPath) {
-        Collection<File> jsonFiles = org.apache.commons.io.FileUtils.listFiles(
-                new File(karateOutputPath), new String[]{"json"}, true);
-        List<String> jsonPaths = new ArrayList<>(jsonFiles.size());
-        jsonFiles.forEach(file -> jsonPaths.add(file.getAbsolutePath()));
-
-        Configuration config = new Configuration(new File("target"), "Karate Test");
-        ReportBuilder reportBuilder = new ReportBuilder(jsonPaths, config);
-        reportBuilder.generateReports();
-    }
-
-    // Configurar el ambiente antes de cada prueba
-    @BeforeEach
-    public void setUpEnvironment() {
-        // Cambia "dev" o "cert" al ambiente que deseas ejecutar
-        System.setProperty("karate.env", System.getProperty("karate.env", "cert"));
-    }
-
     @Test
     void testParallel() {
-        Results results = Runner.path("classpath:features")
+        SuiteResult result = Runner.path("classpath:features")
+                .karateEnv(System.getProperty("karate.env", "dev"))
                 .tags("@ServerUsuarios")
+                .outputDir("target/karate-reports")
                 .outputCucumberJson(true)
+                .outputJunitXml(true)
+                .outputJsonLines(true)
                 .parallel(2);
-        generateCucumberReport(results.getReportDir());
-        assertEquals(0, results.getFailCount(), results.getErrorMessages());
+        assertTrue(result.getScenarioCount() > 0, "No scenarios selected");
+        assertEquals(0, result.getScenarioFailedCount(), String.join("\n", result.getErrors()));
     }
 }

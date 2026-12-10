@@ -1,5 +1,5 @@
 function fn() {
-  var uuid = java.util.UUID.randomUUID() + '';
+  var uuid = Java.type('java.util.UUID').randomUUID() + '';
   var email = 'usuario_' + uuid.substring(0, 8) + '@mail.com';
   var nome = 'Usuario_' + uuid.substring(0, 5);
   var senha = 'Password123';

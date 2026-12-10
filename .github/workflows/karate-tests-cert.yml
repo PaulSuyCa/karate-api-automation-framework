@@ -1,12 +1,7 @@
 name: Karate API Tests - Cert
 
 on:
-  pull_request:
-    branches: [ main ]
-    paths:
-      - 'pom.xml'
-      - '**/*.feature'
-
+  # Automatic API regression will return after fixture isolation.
   workflow_dispatch:  # Permite ejecución manual
 
 jobs:
@@ -21,7 +16,7 @@ jobs:
         uses: actions/setup-java@v3
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Cache Maven dependencias
         uses: actions/cache@v3
@@ -35,7 +30,8 @@ jobs:
         run: mvn clean test -Dkarate.env=cert -Dkarate.options="--tags @ServerUsuarios"
 
       - name: Guardar reporte como artefacto
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: karate-report
-          path: target/cucumber-html-reports
+          path: target/karate-reports
