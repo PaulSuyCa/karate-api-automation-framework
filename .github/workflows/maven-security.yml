@@ -40,6 +40,23 @@ jobs:
       - name: Audit resolved dependencies
         run: |
           "$RUNNER_TEMP/osv-scanner" scan source --lockfile=target/bom.json --format=json > target/osv-report.json
+      - name: Summarize vulnerability findings
+        if: always()
+        run: |
+          if [ ! -s target/osv-report.json ]; then
+            echo "No scanner report available; inspect the preceding steps."
+            exit 1
+          fi
+          jq -e 'type == "object" and (.results | type == "array")' target/osv-report.json
+          jq -r '[.results[]?.packages[]? | .package as $p | .vulnerabilities[]? | [$p.name, $p.version, .id, ((.severity // []) | map(.type + ":" + .score) | join("; "))]] | unique | .[] | @tsv' target/osv-report.json | tee target/vulnerability-findings.tsv
+          {
+            echo '### Maven vulnerability findings'
+            echo 'Package | Version | Advisory | Severity evidence'
+            echo '--- | --- | --- | ---'
+            awk -F '\t' '{ print $1 " | " $2 " | " $3 " | " $4 }' target/vulnerability-findings.tsv
+            echo
+            echo "Package/advisory pairs: $(wc -l < target/vulnerability-findings.tsv)"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload security evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -49,5 +66,6 @@ jobs:
             target/dependency-tree.txt
             target/bom.json
             target/osv-report.json
+            target/vulnerability-findings.tsv
           if-no-files-found: warn
           retention-days: 14
