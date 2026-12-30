@@ -1,56 +1,40 @@
 @TOTAL
 @ServerUsuarios
 @GetServerUsuariosId
-Feature: Casos de prueba para Apis Get de ServerUsuarios
-  Como usuario de ServerUsuarios
-  Quiero ejecutar el Api GET
-  Para obtener los resultados esperados Buscar usuario por Id
+Feature: Consultar usuario por ID
 
-  Background: Antecedente GET Id
-    # url del api
-    * url baseServerUsuarios + '/usuarios'
-    # lee y cpnfiguracion de data de archivos
-    * def data = read('classpath:resources/dataPath/serverUsuarios/getUsuarios/getUsuariosId.json')
-    # esquema del response
-    * def schema = read('classpath:resources/schema/serverUsuarios/getUsuarios.json')
+  Background:
+    * url baseServerUsuarios
+    * def Cleanup = Java.type('helpers.ScenarioCleanup')
+    * def cleanup = new Cleanup(baseServerUsuarios)
+    * configure afterScenario = function(){ karate.get('cleanup').close() }
+    * def userSchema = read('classpath:resources/schema/serverUsuarios/getUsuarios.json').usuarios[0]
 
-  Scenario: Caso - Buscar usuario por Id - Busqueda path vacio
-    * set data.Usuario.path = ''
-    * def path = data.Usuario.path
-    * print path
-    Given path path
+  Scenario: Consultar usuario existente por ID
+    * def payload = call read('classpath:helpers/generateUserData.js')
+    * def created = call read('classpath:helpers/createUser.feature') { payload: '#(payload)' }
+    * def user = created.expectedUser
+    Given path 'usuarios', user._id
     When method get
-    And print 'url: ', karate.prevRequest.url
-    And print 'headers: ', karate.prevRequest.headers
-    And print 'response: ', response
     Then status 200
-    And match $.quantidade == schema.quantidade
-    And match each $.usuarios[*] == schema.usuarios[0]
+    And match response == userSchema
+    And match response == user
 
-  Scenario Outline: Caso - Buscar usuario por Id - Busqueda path vacio
-    * set data.Usuario.path = '<Valor>'
-    * def path = data.Usuario.path
-    * print path
-    Given path path
+  Scenario: Rechazar ID de formato inválido
+    Given path 'usuarios', 'id-invalido'
     When method get
-    And print 'url: ', karate.prevRequest.url
-    And print 'headers: ', karate.prevRequest.headers
-    And print 'response: ', response
     Then status 400
-    And match response.<Search> contains "<Message>"
+    And match response == { id: 'id deve ter exatamente 16 caracteres alfanuméricos' }
 
-    Examples:
-      | Valor              | Search  | Message                                           |
-      | usuarioNoExistente | id      | id deve ter exatamente 16 caracteres alfanumérico |
-      | 0uxuPY0cbm11p111   | message | Usuário não encontrado                            |
-
-  Scenario: Caso - Buscar usuario por Id - Busqueda por todos los parametros
-    * def path = data.Usuario.path
-    * print path
-    Given path path
-    When method get
-    And print 'url: ', karate.prevRequest.url
-    And print 'headers: ', karate.prevRequest.headers
-    And print 'response: ', response
+  Scenario: Consultar ID válido que ya no existe
+    * def payload = call read('classpath:helpers/generateUserData.js')
+    * def created = call read('classpath:helpers/createUser.feature') { payload: '#(payload)' }
+    * def user = created.expectedUser
+    Given path 'usuarios', user._id
+    When method delete
     Then status 200
-    And match $ == schema.usuarios[0]
+    And match response == { message: 'Registro excluído com sucesso' }
+    Given path 'usuarios', user._id
+    When method get
+    Then status 400
+    And match response == { message: 'Usuário não encontrado' }
