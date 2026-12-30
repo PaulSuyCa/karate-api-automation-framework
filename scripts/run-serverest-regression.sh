@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 environment="${1:-dev}"
-scope="${2:-post}"
+scope="${2:-full}"
 case "$environment" in dev|cert) ;; *) echo "Use dev or cert" >&2; exit 2 ;; esac
 case "$scope" in
   post) tag='@PostServerUsuarios' ;;
@@ -36,8 +36,9 @@ if [[ "$ready" != 1 ]]; then
 fi
 
 # Prevent stale reports from satisfying evidence checks.
-rm -rf target/karate-reports
+report_dir="target/karate-reports/$environment/$scope"
+rm -rf "$report_dir"
 mvn -B -ntp "-Dtest=ServeRestRegressionIT" "-Dkarate.env=$environment" \
   "-Dserverest.baseUrl=$base_url" "-Dregression.tags=$tag" test
-test -s target/karate-reports/karate-summary.html
-test -s target/karate-reports/karate-json/karate-events.jsonl
+test -s "$report_dir/karate-summary.html"
+test -s "$report_dir/karate-json/karate-events.jsonl"

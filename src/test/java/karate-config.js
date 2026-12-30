@@ -13,7 +13,6 @@ function fn() {
 
   return {
     env: env,
-    baseServerUsuarios: baseServerUsuarios,
-    dataPath: env === 'dev' ? 'Desarrollo' : 'Certificacion'
+    baseServerUsuarios: baseServerUsuarios
   };
 }

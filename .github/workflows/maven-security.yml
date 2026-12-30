@@ -1,4 +1,4 @@
-name: Maven Security Baseline
+name: Karate Security and Quality Gate
 
 on:
   pull_request:
@@ -12,9 +12,9 @@ permissions:
 
 jobs:
   dependency-audit:
-    name: Maven dependency audit
+    name: Maven security and API regression
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -63,9 +63,12 @@ jobs:
           mvn -B -ntp test
           test -s target/karate-compatibility-reports/karate-summary.html
           test -s target/karate-compatibility-reports/karate-json/karate-events.jsonl
-      - name: Validate POST regression against isolated ServeRest
+      - name: Validate full DEV regression against isolated ServeRest
         if: always()
-        run: bash scripts/run-serverest-regression.sh dev post
+        run: bash scripts/run-serverest-regression.sh dev full
+      - name: Validate full CERT regression against isolated ServeRest
+        if: always()
+        run: bash scripts/run-serverest-regression.sh cert full
       - name: Upload security evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

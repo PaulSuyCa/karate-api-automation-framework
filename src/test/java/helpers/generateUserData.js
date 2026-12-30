@@ -1,13 +1,11 @@
-function fn() {
-  var uuid = Java.type('java.util.UUID').randomUUID() + '';
-  var email = 'usuario_' + uuid.substring(0, 8) + '@mail.com';
-  var nome = 'Usuario_' + uuid.substring(0, 5);
-  var senha = 'Password123';
-
+function fn(options) {
+  var uuid = (Java.type('java.util.UUID').randomUUID() + '').replace(/-/g, '');
+  var profile = karate.read('classpath:resources/dataPath/serverUsuarios/' +
+    (karate.env === 'cert' ? 'Certificacion' : 'Desarrollo') + '/userDefaults.json');
   return {
-    nome: nome,
-    email: email,
-    password: senha,
-    administrador: "true"
-  }
+    nome: profile.nomePrefix + uuid,
+    email: 'qa_' + uuid + '@example.com',
+    password: 'Qa' + uuid,
+    administrador: options && options.administrador ? options.administrador : profile.administrador
+  };
 }

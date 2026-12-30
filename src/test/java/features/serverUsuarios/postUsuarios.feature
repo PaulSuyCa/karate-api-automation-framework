@@ -5,12 +5,16 @@ Feature: Validaciones de registro de usuarios
 
   Background:
     * url baseServerUsuarios + '/usuarios'
+    * def Cleanup = Java.type('helpers.ScenarioCleanup')
+    * def cleanup = new Cleanup(baseServerUsuarios)
+    * configure afterScenario = function(){ karate.get('cleanup').close() }
     * def body = call read('classpath:helpers/generateUserData.js')
 
   Scenario Outline: Rechazar registro sin el campo obligatorio <Campo>
     * remove body.<Campo>
     Given request body
     When method post
+    * if (responseStatus == 201) cleanup.trackUser(response._id)
     Then status 400
     And match response == { <Campo>: "<Campo> é obrigatório" }
 
@@ -24,6 +28,7 @@ Feature: Validaciones de registro de usuarios
   Scenario: Rechazar registro con objeto JSON vacío
     Given request {}
     When method post
+    * if (responseStatus == 201) cleanup.trackUser(response._id)
     Then status 400
     And match response ==
       """
@@ -39,6 +44,7 @@ Feature: Validaciones de registro de usuarios
     * set body.<Campo> = ''
     Given request body
     When method post
+    * if (responseStatus == 201) cleanup.trackUser(response._id)
     Then status 400
     And match response == { <Campo>: "<Mensaje>" }
 

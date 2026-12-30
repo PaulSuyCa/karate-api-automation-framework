@@ -1,70 +1,48 @@
 @TOTAL
 @ServerUsuarios
 @Crud
-Feature: Casos de prueba CRUD Usuario
+Feature: Ciclo de vida completo de un usuario propio
 
-  Background: Antecedente CRUD
-    * url baseServerUsuarios + '/usuarios'
-    * def dataGet = read('classpath:resources/dataPath/serverUsuarios/getUsuarios/getUsuario.json')
-    * def dataPost = read('classpath:resources/dataPath/serverUsuarios/postUsuarios/'+ dataPath +'/postUsuario.json')
-    # esquema del response
-    * def schemaGet = read('classpath:resources/schema/serverUsuarios/getUsuarios.json')
-    * def schemaPost = read('classpath:resources/schema/serverUsuarios/postUsuarios.json')
-    # Registrar Usuario Nuevo
-    * def body = dataPost.body.Nuevo
-    And request body
-    When method post
-    And print response
-    Then status 201
-    And match $ == schemaPost
-    * def UsuarioId = response._id
-    * print 'Usuario Id: ', UsuarioId
+  Background:
+    * url baseServerUsuarios
+    * def Cleanup = Java.type('helpers.ScenarioCleanup')
+    * def cleanup = new Cleanup(baseServerUsuarios)
+    * configure afterScenario = function(){ karate.get('cleanup').close() }
+    * def userSchema = read('classpath:resources/schema/serverUsuarios/getUsuarios.json').usuarios[0]
 
-  Scenario: Caso CRUD - Consultar, Actualizar y Eliminar registro usuarios
-    # Registro correo existente
-    * def body = dataPost.body.Nuevo
-    And request body
+  Scenario: Crear, rechazar duplicado, consultar, actualizar y eliminar
+    * def payload = call read('classpath:helpers/generateUserData.js')
+    * def created = call read('classpath:helpers/createUser.feature') { payload: '#(payload)' }
+    * def user = created.expectedUser
+    Given path 'usuarios'
+    And request payload
     When method post
-    And print response
     Then status 400
-    And match response.message contains "Este email já está sendo usado"
-    # Listado de Usuario
-    * def param = dataGet.Params._id
-    * set param._id = UsuarioId
-    * print 'param: ', param
-    Given params param
+    And match response == { message: 'Este email já está sendo usado' }
+    Given path 'usuarios'
+    And param email = user.email
     When method get
-    And print 'url: ', karate.prevRequest.url
-    And print 'headers: ', karate.prevRequest.headers
-    And print 'response: ', response
     Then status 200
-    And match $.quantidade == schemaGet.quantidade
-    And match each $.usuarios[*] == schemaGet.usuarios[0]
-    # Actualizar Usuario
-    * def body = dataPost.body.Nuevo
-    * set body.nome = 'Testing User Server Actualizo'
-    * print body
-    Given path UsuarioId
-    And request body
+    And match response.quantidade == 1
+    And match response.usuarios == '#[1]'
+    And match response.usuarios[0] == user
+    * copy updated = payload
+    * set updated.nome = payload.nome + '_updated'
+    Given path 'usuarios', user._id
+    And request updated
     When method put
-    And print 'url: ', karate.prevRequest.url
-    And print 'headers: ', karate.prevRequest.headers
-    And print 'response: ', response
     Then status 200
-    And match $.message contains "Registro alterado com sucesso"
-    # Consultar Usuario
-    Given path UsuarioId
+    And match response == { message: 'Registro alterado com sucesso' }
+    * set updated._id = user._id
+    Given path 'usuarios', user._id
     When method get
-    And print 'url: ', karate.prevRequest.url
-    And print 'headers: ', karate.prevRequest.headers
-    And print 'response: ', response
     Then status 200
-    And match $ == schemaGet.usuarios[0]
-    # Eliminar Usuario
-    Given path UsuarioId
+    And match response == updated
+    Given path 'usuarios', user._id
     When method delete
-    And print 'url: ', karate.prevRequest.url
-    And print 'headers: ', karate.prevRequest.headers
-    And print 'response: ', response
     Then status 200
-    And match $.message contains "Registro excluído com sucesso"
+    And match response == { message: 'Registro excluído com sucesso' }
+    Given path 'usuarios', user._id
+    When method get
+    Then status 400
+    And match response == { message: 'Usuário não encontrado' }

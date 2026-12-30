@@ -1,90 +1,107 @@
 @TOTAL
 @ServerUsuarios
 @GetServerUsuarios
-Feature: Casos de prueba para Apis Get de ServerUsuarios
-  Como usuario de ServerUsuarios
-  Quiero ejecutar el Api GET
-  Para obtener los resultados esperados Listar usuarios registrados
+Feature: Listar y filtrar usuarios
 
-  Background: Antecedente GET
-    # url del api
-    * url baseServerUsuarios + '/usuarios'
-    # lee y cpnfiguracion de data de archivos
-    * def data = read('classpath:resources/dataPath/serverUsuarios/getUsuarios/getUsuario.json')
-    # esquema del response
-    * def schema = read('classpath:resources/schema/serverUsuarios/getUsuarios.json')
+  Background:
+    * url baseServerUsuarios
+    * def Cleanup = Java.type('helpers.ScenarioCleanup')
+    * def cleanup = new Cleanup(baseServerUsuarios)
+    * configure afterScenario = function(){ karate.get('cleanup').close() }
+    * def userSchema = read('classpath:resources/schema/serverUsuarios/getUsuarios.json').usuarios[0]
+    * def payload = call read('classpath:helpers/generateUserData.js')
+    * def created = call read('classpath:helpers/createUser.feature') { payload: '#(payload)' }
+    * def user = created.expectedUser
 
-  Scenario: Caso - Listar usuarios registrados - Busqueda sin parametros
-    Given method get
-    When print 'url: ', karate.prevRequest.url
-    And print 'headers: ', karate.prevRequest.headers
-    And print 'response: ', response
+  Scenario: Listar usuarios sin filtros y validar el contrato
+    Given path 'usuarios'
+    When method get
     Then status 200
-    And match $.quantidade == schema.quantidade
-    And match each $.usuarios[*] == schema.usuarios[0]
+    And match response == { quantidade: '#number', usuarios: '#array' }
+    And match each response.usuarios == userSchema
+    And assert response.quantidade == response.usuarios.length
+    And match response.usuarios contains user
 
-  Scenario Outline: Caso - Listar usuarios registrados - Busqueda por <Valor> cuando esta vacio
-    * def param = data.Params.<Search>
-    * set param.<Search> = ''
-    * print 'param: ', param
-    Given params param
+  Scenario Outline: Buscar usuario por <Campo>
+    * def filtro = user.<Campo>
+    Given path 'usuarios'
+    And param <Campo> = filtro
     When method get
-    And print 'url: ', karate.prevRequest.url
-    And print 'headers: ', karate.prevRequest.headers
-    Then print 'Response: ', response
-    * def expectedStatus = <checkStatus>
-    * match responseStatus == expectedStatus
-    * if (expectedStatus == 200) karate.match(response.quantidade, schema.quantidade)
-    * if (expectedStatus == 200) karate.match('each response.usuarios[*] == schema.usuarios[0]')
-    * if (expectedStatus == 400) karate.match('response.<Search> contains "<Message>"')
-
-    Examples:
-      | Valor         | Search        | checkStatus | Message                                      |
-      | ID            | _id           | 200         |                                              |
-      | Nombre        | nome          | 200         |                                              |
-      | Contrasenia   | password      | 200         |                                              |
-      | Administrador | administrador | 400         | administrador deve ser \'true\' ou \'false\' |
-      | Email         | email         | 400         | email deve ser uma string                    |
-
-  Scenario Outline: Validación por status - Busqueda por <Valor> no registrado
-    * def param = data.Params.<Search>
-    * set param.<Search> = 'UserServerDelete'
-    * print ' param: ', param
-    Given params param
-    When method get
-    And print 'url: ', karate.prevRequest.url
-    And print 'headers: ', karate.prevRequest.headers
-    Then print 'Response: ', response
-    * def expectedStatus = <checkStatus>
-    * match responseStatus == expectedStatus
-    * if (expectedStatus == 200) karate.match(response.quantidade, schema.quantidade)
-    * if (expectedStatus == 200) karate.match('response.usuarios[0] == "#notpresent"')
-    * if (expectedStatus == 400) karate.match('response.<Search> contains "<Message>"')
-
-    Examples:
-      | Valor         | Search        | checkStatus | Message                                      |
-      | ID            | _id           | 200         | -                                            |
-      | Nombre        | nome          | 200         | -                                            |
-      | Contrasenia   | password      | 200         | -                                            |
-      | Administrador | administrador | 400         | administrador deve ser \'true\' ou \'false\' |
-      | Email         | email         | 400         | email deve ser um email válido               |
-
-  Scenario Outline: Caso - Listar usuarios registrados - Busqueda por <Valor>
-    * def param = data.Params.<Search>
-    * remove param
-    * print ' param: ', param
-    Given params param
-    When method get
-    And print 'url: ', karate.prevRequest.url
-    And print 'headers: ', karate.prevRequest.headers
-    And print 'response: ', response
     Then status 200
-    And match $.quantidade == schema.quantidade
-    And match each $.usuarios[*] == schema.usuarios[0]
+    And match response.quantidade == 1
+    And match response.usuarios == '#[1]'
+    And match response.usuarios[0] == user
 
     Examples:
-      | Valor         | Search        |
-      | ID            | _id           |
-      | Administrador | administrador |
-      | Nombre        | nome          |
-      | Contrasenia   | password      |
+      | Campo    |
+      | _id      |
+      | nome     |
+      | email    |
+      | password |
+
+  Scenario: Buscar por todos los filtros del usuario
+    Given path 'usuarios'
+    And params user
+    When method get
+    Then status 200
+    And match response.quantidade == 1
+    And match response.usuarios == '#[1]'
+    And match response.usuarios[0] == user
+
+  Scenario: Filtrar por administrador
+    Given path 'usuarios'
+    And param administrador = user.administrador
+    When method get
+    Then status 200
+    And match response.usuarios contains user
+    And match each response.usuarios[*].administrador == user.administrador
+    And assert response.quantidade == response.usuarios.length
+
+  Scenario Outline: El filtro de texto <Campo> vacío no restringe la consulta
+    Given path 'usuarios'
+    And param email = user.email
+    And param <Campo> = ''
+    When method get
+    Then status 200
+    And match karate.prevRequest.url contains '<Campo>='
+    And match response.quantidade == 1
+    And match response.usuarios == '#[1]'
+    And match response.usuarios[0] == user
+
+    Examples:
+      | Campo    |
+      | _id      |
+      | nome     |
+      | password |
+
+  Scenario Outline: No encontrar un valor inexistente de <Campo>
+    * def absent = call read('classpath:helpers/generateUserData.js')
+    * def absentId = (Java.type('java.util.UUID').randomUUID() + '').replace(/-/g, '').substring(0, 16)
+    * set absent._id = absentId
+    * def filtro = absent.<Campo>
+    Given path 'usuarios'
+    And param <Campo> = filtro
+    When method get
+    Then status 200
+    And match response == { quantidade: 0, usuarios: [] }
+
+    Examples:
+      | Campo    |
+      | _id      |
+      | nome     |
+      | email    |
+      | password |
+
+  Scenario Outline: Rechazar filtro <Campo> inválido
+    Given path 'usuarios'
+    And param <Campo> = '<Valor>'
+    When method get
+    Then status 400
+    And match response == { <Campo>: "<Mensaje>" }
+
+    Examples:
+      | Campo         | Valor   | Mensaje                                  |
+      | email         |         | email não pode ficar em branco            |
+      | email         | invalido| email deve ser um email válido             |
+      | administrador |         | administrador deve ser 'true' ou 'false'   |
+      | administrador | invalido| administrador deve ser 'true' ou 'false'   |

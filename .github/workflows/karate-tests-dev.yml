@@ -12,9 +12,9 @@ on:
           - dev
           - cert
       suite:
-        description: Suite aislada (full aún en estabilización)
+        description: Suite aislada
         required: true
-        default: post
+        default: full
         type: choice
         options:
           - post
