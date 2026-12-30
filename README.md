@@ -1,94 +1,79 @@
-# Reto Técnico QA Backend - ServeRest API
+# Karate API Automation Framework
 
-Este proyecto contiene una suite de pruebas automatizadas para validar la API de Usuarios del sistema [ServeRest](https://serverest.dev/) utilizando **Karate DSL**. Las pruebas cubren operaciones CRUD, validaciones de esquema JSON y manejo de datos dinámicos.
+[![Maven Security Baseline](https://github.com/PaulSuyCa/karate-api-automation-framework/actions/workflows/maven-security.yml/badge.svg)](https://github.com/PaulSuyCa/karate-api-automation-framework/actions/workflows/maven-security.yml)
 
-----
-## 🚀 Requisitos
+Framework de automatización de pruebas API con Karate DSL y Java. Evoluciona un reto técnico de validación de usuarios de [ServeRest](https://serverest.dev/), con cobertura CRUD, validaciones JSON y generación dinámica de datos.
 
-- Java 11 o 17 (LTS recomendado)
-- Maven 3.8.6 o superior
+## Stack y requisitos
 
----
-## 🧰 Dependencias
+- JDK 21 LTS (Eclipse Temurin recomendado).
+- Maven 3.9.x.
+- Karate 2.1.5 (`karate-junit6`) y JUnit Jupiter 6.1.3.
+- Logback 1.6.8; generación nativa de reportes Karate.
 
-* Karate DSL 1.4.1
-* JUnit 5
-* Maven Surefire Plugin
-* Cucumber Reporting (Masterthought)
-
----
-
-## 📦 Cómo clonar y ejecutar
+Verificar las herramientas antes de ejecutar:
 
 ```bash
-git clone https://github.com/PaulSuyCa/retoTecnicoQa-BackEnd-Pacifico.git
-cd retoTecnicoQa-BackEnd-Pacifico
-mvn clean test
+java -version
+javac -version
+mvn -version
 ```
 
-## 🗂️ Estructura del proyecto
+Maven debe mostrar Java 21. Si no es así, revisar `JAVA_HOME`.
 
+## Arquitectura
+
+```text
+.
+├── .github/workflows/            # Auditoría y ejecución manual DEV/CERT
+├── src/test/java/
+│   ├── compatibility/           # Escenarios aislados
+│   ├── features/serverUsuarios/ # Pruebas CRUD
+│   ├── helpers/                  # Generación de datos
+│   ├── resources/
+│   │   ├── dataPath/             # Datos por ambiente
+│   │   └── schema/               # Esquemas JSON
+│   ├── runner/                   # Runners JUnit y aserciones de resultados
+│   ├── karate-config.js          # Configuración DEV/CERT
+│   └── logback-test.xml          # Logging
+└── pom.xml
 ```
-src/test/java/
-├── features/
-│   └── usuarios/               # Features para cada endpoint CRUD
-│   └── runner/                 # Clase runner para ejecución con tags
-├── helpers/                    # JS o Java para generación de datos
-src/test/resources/
-├── schemas/                    # Validación de respuestas JSON
-karate-config.js                # Configuración de entornos
-pom.xml                         # Configuración de dependencias
 
-```
-
-## ⚙️ Ejecución de pruebas
-
-Ejecución básica:
+## Ejecución
 
 ```bash
-mvn clean test
+git clone https://github.com/PaulSuyCa/karate-api-automation-framework.git
+cd karate-api-automation-framework
 ```
 
-Ejecución por entorno:
+### Compatibilidad (sin API externa)
 
 ```bash
-mvn clean test "-Dkarate.env=cert"
+mvn clean test "-Dtest=KarateCompatibilityTest"
 ```
 
-Por defecto usa el entorno `dev` si no se especifica.
+Valida el motor Karate contra un servidor HTTP local, la generación de datos y el matching JSON. Es el smoke utilizado en CI.
 
----
+### Pruebas API de usuarios
 
-## 📍 Ejecución por tags
-
-El runner está filtrando los tests por el tag `@ServerUsuarios`:
+El runner de regresión selecciona `@ServerUsuarios`. DEV y CERT utilizan distintos archivos de datos; ambos apuntan actualmente a la API pública de ServeRest. Ejecutar únicamente con autorización y disponibilidad del entorno, ya que los casos realizan operaciones CRUD.
 
 ```bash
-mvn clean test "-Dkarate.env=cert" -Dkarate.options="--tags @ServerUsuarios"
+mvn clean test "-Dtest=runnerTest" "-Dkarate.env=dev"
+mvn clean test "-Dtest=runnerTest" "-Dkarate.env=cert"
 ```
 
-Puedes cambiar o agregar tags según lo necesites.
+El ambiente por defecto es DEV. `mvn clean test` ejecuta ambos runners, incluida la suite externa.
 
----
-## 🔄 Runner principal
+## Reportes y calidad
 
-```java
-Results results = Runner.path("classpath:features")
-        .tags("@ServerUsuarios")
-        .outputCucumberJson(true)
-        .parallel(1);
-```
+| Evidencia | Ruta |
+|---|---|
+| Reporte API | `target/karate-reports/karate-summary.html` |
+| Reporte compatibilidad | `target/karate-compatibility-reports/karate-summary.html` |
+| Reportes JUnit | `target/surefire-reports/` |
+| Logs | `target/karate.log` |
 
-## 📈 Reportes
+El workflow automático **Maven Security Baseline** resuelve las dependencias de Maven (incluido el alcance de pruebas), construye un SBOM CycloneDX, ejecuta OSV-Scanner y valida el runtime aislado con Java 21. Conserva el árbol de dependencias, informe OSV, hallazgos y reportes como artefactos de Actions. Un fallo del escáner impide aprobar el control. Las regresiones contra ServeRest se ejecutan manualmente hasta disponer de un entorno aislado representativo.
 
-* Reportes Cucumber HTML:
-
-```
-target/cucumber-html-reports/
-```
-
-* Logs de ejecución:
-
-```
-target/surefire-reports/
-```
+Karate 2.1.5 incorpora una actualización de Thymeleaf y sus dependencias transitivas; el escaneo del árbol resuelto es la evidencia para verificar la remediación de [GHSA-crwc-vw2r-qr6m](https://github.com/advisories/GHSA-crwc-vw2r-qr6m), no la versión de Java por sí sola.
