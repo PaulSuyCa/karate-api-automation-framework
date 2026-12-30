@@ -1,45 +1,56 @@
-name: Karate API Tests - Dev - Cert
+name: Karate API Regression
 
 on:
-  workflow_dispatch:  # Permite ejecución manual
+  workflow_dispatch:
     inputs:
       ambiente:
-        description: 'Selecciona el entorno'
+        description: Datos de prueba del ambiente
         required: true
-        default: 'dev'
+        default: dev
         type: choice
         options:
           - dev
           - cert
+      suite:
+        description: Suite aislada (full aún en estabilización)
+        required: true
+        default: post
+        type: choice
+        options:
+          - post
+          - full
+
+permissions:
+  contents: read
 
 jobs:
   run-karate-tests:
+    name: Isolated ServeRest regression
     runs-on: ubuntu-latest
-
+    timeout-minutes: 15
     steps:
-      - name: Clonar repositorio
-        uses: actions/checkout@v3
-
-      - name: Configurar Java
-        uses: actions/setup-java@v3
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          distribution: 'temurin'
+          persist-credentials: false
+      - name: Set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
           java-version: '21'
-
-      - name: Cache Maven dependencias
-        uses: actions/cache@v3
-        with:
-          path: ~/.m2
-          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
-          restore-keys: |
-            ${{ runner.os }}-maven
-
-      - name: Ejecutar pruebas Karate con tag
-        run: mvn clean test -Dkarate.env=${{ github.event.inputs.ambiente }} -Dkarate.options="--tags @ServerUsuarios"
-
-      - name: Guardar reporte como artefacto
+          cache: maven
+      - name: Run isolated regression
+        env:
+          TEST_ENV: ${{ inputs.ambiente }}
+          TEST_SCOPE: ${{ inputs.suite }}
+        run: bash scripts/run-serverest-regression.sh "$TEST_ENV" "$TEST_SCOPE"
+      - name: Upload regression evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: karate-report
-          path: target/karate-reports
+          name: karate-regression-evidence
+          path: |
+            target/karate-reports/
+            target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 14

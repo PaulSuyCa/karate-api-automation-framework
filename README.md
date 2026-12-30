@@ -25,7 +25,7 @@ Maven debe mostrar Java 21. Si no es así, revisar `JAVA_HOME`.
 
 ```text
 .
-├── .github/workflows/            # Auditoría y ejecución manual DEV/CERT
+├── .github/workflows/            # Auditoría y regresión aislada DEV/CERT
 ├── src/test/java/
 │   ├── compatibility/           # Escenarios aislados
 │   ├── features/serverUsuarios/ # Pruebas CRUD
@@ -33,7 +33,7 @@ Maven debe mostrar Java 21. Si no es así, revisar `JAVA_HOME`.
 │   ├── resources/
 │   │   ├── dataPath/             # Datos por ambiente
 │   │   └── schema/               # Esquemas JSON
-│   ├── runner/                   # Runners JUnit y aserciones de resultados
+│   ├── runner/                   # Smoke JUnit y runner de integración explícito
 │   ├── karate-config.js          # Configuración DEV/CERT
 │   └── logback-test.xml          # Logging
 └── pom.xml
@@ -49,21 +49,35 @@ cd karate-api-automation-framework
 ### Compatibilidad (sin API externa)
 
 ```bash
-mvn clean test "-Dtest=KarateCompatibilityTest"
+mvn clean test
 ```
 
-Valida el motor Karate contra un servidor HTTP local, la generación de datos y el matching JSON. Es el smoke utilizado en CI.
+Por defecto Surefire solo ejecuta `KarateCompatibilityTest`: valida el motor contra un servidor HTTP local, la generación de datos y el matching JSON. El runner de integración `ServeRestRegressionIT` debe seleccionarse de forma explícita.
 
-### Pruebas API de usuarios
+### Regresión API aislada
 
-El runner de regresión selecciona `@ServerUsuarios`. DEV y CERT utilizan distintos archivos de datos; ambos apuntan actualmente a la API pública de ServeRest. Ejecutar únicamente con autorización y disponibilidad del entorno, ya que los casos realizan operaciones CRUD.
+Los casos de POST se contrastan con el contrato de [ServeRest 3.8.0](https://github.com/ServeRest/ServeRest/releases/tag/v3.8.0). Los nueve escenarios validan campos obligatorios ausentes, JSON vacío y campos vacíos con HTTP 400 y mensajes específicos. No se ejecutan contra la API pública.
+
+**Linux / macOS / WSL** (Docker, Bash, curl y jq):
 
 ```bash
-mvn clean test "-Dtest=runnerTest" "-Dkarate.env=dev"
-mvn clean test "-Dtest=runnerTest" "-Dkarate.env=cert"
+bash scripts/run-serverest-regression.sh dev post
+bash scripts/run-serverest-regression.sh cert post
 ```
 
-El ambiente por defecto es DEV. `mvn clean test` ejecuta ambos runners, incluida la suite externa.
+El script crea un contenedor efímero del release 3.8.0, verifica su versión, asigna un puerto loopback y lo elimina al finalizar. Para Windows PowerShell, iniciar una instancia aislada:
+
+```powershell
+docker run --rm -p 127.0.0.1:3000:3000 paulogoncalvesbh/serverest:3.8.0
+```
+
+En otra terminal:
+
+```powershell
+mvn clean test "-Dtest=ServeRestRegressionIT" "-Dkarate.env=dev" "-Dserverest.baseUrl=http://127.0.0.1:3000" "-Dregression.tags=@PostServerUsuarios"
+```
+
+La suite completa (`@ServerUsuarios`) sigue en estabilización: contiene casos con fixtures históricos e IDs fijos que se revisarán antes de convertirla en un check obligatorio. Para una ejecución exploratoria aislada, usar `bash scripts/run-serverest-regression.sh dev full` o seleccionar `full`. DEV y CERT eligen los archivos de datos correspondientes, no servidores externos. El runner rechaza destinos distintos de HTTP sobre 127.0.0.1.
 
 ## Reportes y calidad
 
@@ -74,6 +88,6 @@ El ambiente por defecto es DEV. `mvn clean test` ejecuta ambos runners, incluida
 | Reportes JUnit | `target/surefire-reports/` |
 | Logs | `target/karate.log` |
 
-El workflow automático **Maven Security Baseline** resuelve las dependencias de Maven (incluido el alcance de pruebas), construye un SBOM CycloneDX, ejecuta OSV-Scanner y valida el runtime aislado con Java 21. Conserva el árbol de dependencias, informe OSV, hallazgos y reportes como artefactos de Actions. Un fallo del escáner impide aprobar el control. Las regresiones contra ServeRest se ejecutan manualmente hasta disponer de un entorno aislado representativo.
+El workflow automático **Maven Security Baseline** resuelve las dependencias de Maven (incluido el alcance de pruebas), construye un SBOM CycloneDX, ejecuta OSV-Scanner y valida el runtime aislado con Java 21; también ejecuta la regresión POST sobre una instancia ServeRest 3.8.0 efímera. Conserva el árbol de dependencias, informe OSV, hallazgos y reportes como artefactos de Actions. Un fallo del escáner impide aprobar el control. El workflow manual **Karate API Regression** permite seleccionar DEV/CERT y POST/full; la suite completa no es aún una compuerta de calidad. La imagen está fijada por versión y contrastada por el endpoint `/version`; todavía no por un digest de imagen.
 
 Karate 2.1.5 incorpora una actualización de Thymeleaf y sus dependencias transitivas; el escaneo del árbol resuelto es la evidencia para verificar la remediación de [GHSA-crwc-vw2r-qr6m](https://github.com/advisories/GHSA-crwc-vw2r-qr6m), no la versión de Java por sí sola.

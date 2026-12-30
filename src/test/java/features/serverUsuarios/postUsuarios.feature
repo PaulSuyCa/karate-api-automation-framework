@@ -1,52 +1,50 @@
 @TOTAL
 @ServerUsuarios
 @PostServerUsuarios
-Feature: Casos de prueba para Apis Post de ServerUsuarios
-  Como usuario de ServerUsuarios
-  Quiero ejecutar el Api Post
-  Para obtener los resultados esperados Registrar Usuarios
+Feature: Validaciones de registro de usuarios
 
-  Background: Antecedente POST
-    # url del api
+  Background:
     * url baseServerUsuarios + '/usuarios'
-    # lee y cpnfiguracion de data de archivos
-    * def data = read('classpath:resources/dataPath/serverUsuarios/postUsuarios/'+ dataPath +'/postUsuario.json')
+    * def body = call read('classpath:helpers/generateUserData.js')
 
-  Scenario Outline: Caso - Registrar usuarios - Registro con el <Valor> no ingresada
-    * def body = data.body.Existente
-    * remove body.Existente.<Search>
+  Scenario Outline: Rechazar registro sin el campo obligatorio <Campo>
+    * remove body.<Campo>
+    Given request body
     When method post
-    And print 'url: ', karate.prevRequest.url
-    And print 'headers: ', karate.prevRequest.headers
-    And print 'response: ', response
-    Then status 411
+    Then status 400
+    And match response == { <Campo>: "<Campo> é obrigatório" }
 
     Examples:
-      | Valor         | Search        |
-      | Nombre        | nome          |
-      | Email         | email         |
-      | Contrasenia   | password      |
-      | Administrador | administrador |
+      | Campo         |
+      | nome          |
+      | email         |
+      | password      |
+      | administrador |
 
-  Scenario: Caso - Registrar usuarios - Registro un body no ingresado
+  Scenario: Rechazar registro con objeto JSON vacío
+    Given request {}
     When method post
-    And print 'url: ', karate.prevRequest.url
-    And print 'headers: ', karate.prevRequest.headers
-    And print 'response: ', response
-    Then status 411
+    Then status 400
+    And match response ==
+      """
+      {
+        nome: 'nome é obrigatório',
+        email: 'email é obrigatório',
+        password: 'password é obrigatório',
+        administrador: 'administrador é obrigatório'
+      }
+      """
 
-  Scenario Outline: Caso - Registrar usuarios - Registro con el <Valor> es vacio
-    * def body = data.body.Existente
-    * set body.Existente.<Search> = ''
+  Scenario Outline: Rechazar registro con el campo <Campo> vacío
+    * set body.<Campo> = ''
+    Given request body
     When method post
-    And print 'url: ', karate.prevRequest.url
-    And print 'headers: ', karate.prevRequest.headers
-    And print 'response: ', response
-    Then status 411
+    Then status 400
+    And match response == { <Campo>: "<Mensaje>" }
 
     Examples:
-      | Valor         | Search        |
-      | Nombre        | nome          |
-      | Email         | email         |
-      | Contrasenia   | password      |
-      | Administrador | administrador |
+      | Campo         | Mensaje                                 |
+      | nome          | nome não pode ficar em branco           |
+      | email         | email não pode ficar em branco          |
+      | password      | password não pode ficar em branco       |
+      | administrador | administrador deve ser 'true' ou 'false' |
